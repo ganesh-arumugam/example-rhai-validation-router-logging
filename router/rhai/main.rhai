@@ -18,18 +18,8 @@ fn process_request(request) {
 
         // Capture request headers + operation name for later logging during Router Response stage.
         // (Router Response callback doesn't reliably have access to the full request object.)
-        // Best-effort: store headers as a map for JSON logging; always also keep a raw string fallback.
+        // Store only raw headers (string) for later JSON logging.
         request.context["req_headers_raw"] = `${request.headers}`;
-        let headers_map = #{};
-        try {
-            for k in request.headers.keys() {
-                headers_map[k] = request.headers[k];
-            }
-        } catch (err) {
-            // If iterating headers isn't supported in this Router/Rhai version, keep map empty.
-            headers_map = #{};
-        }
-        request.context["req_headers"] = headers_map;
         let op_name = "";
         if request.body != () && request.body.operation_name != () {
             op_name = request.body.operation_name;
@@ -71,11 +61,6 @@ fn process_response(response) {
             operation_name = response.context["operation_name"];
         }
 
-        let req_headers = #{};
-        if ("req_headers" in response.context) {
-            req_headers = response.context["req_headers"];
-        }
-
         let req_headers_raw = "";
         if ("req_headers_raw" in response.context) {
             req_headers_raw = response.context["req_headers_raw"];
@@ -84,13 +69,11 @@ fn process_response(response) {
         let status_code = response.status_code.to_string();
 
         // Single JSON log entry (as a JSON string in the Router log message).
-        // Note: we include both `request_headers` (map) and `request_headers_raw` (string fallback).
         let payload = #{
             event: "router_response",
             trace_id: trace_id,
             operation_name: operation_name,
             status: status_code,
-            request_headers: req_headers,
             request_headers_raw: req_headers_raw,
         };
         log_info(payload.to_json());
